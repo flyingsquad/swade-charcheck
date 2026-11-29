@@ -280,84 +280,84 @@ export class CharCheck {
 			for (let req of edge.system.requirements) {
 				let failed = false;
 
-				switch (req.type) {
-				case 'rank':
-					// If this setting rule in effect any edges can be taken.
-					if (bornAhero)
-						break;
-					// If Edge was grante by something it's free, and don't check
-					// the rank requirement.
-					if (grants.includes(edge.system.swid))
-						break;
-					if (rank < req.value) {
-						failed = true;
-						reason = ranks[req.value];
-					}
-					break;
-				case 'attribute':
-					if (this.actor.system.attributes[req.selector].die.sides < req.value) {
-						failed = true;
-						reason = `${this.initCap(req.selector)} d${req.value}+`;
-					}
-					break;
-				case 'skill':
-					let skill = this.actor.items.find(it => it.type == 'skill' && it.system.swid == req.selector);
-					if (!skill || skill.system.die.sides < req.value) {
-						failed = true;
-						reason = `${req.label} d${req.value}+`;
-					}
-					break;
-				case 'wildCard':
-					if ((this.actor.type == 'character') != req.value && this.actor.system.wildCard != req.value) {
-						failed = true;
-						reason = (req.value ? '' : "not ") + 'Wild Card';
-					}
-					break;
-				case 'edge':
-				case 'ancestry':
-				case 'power':
-				case 'hindrance':
-					let reqItem = this.actor.items.find(it => it.type == req.type && it.system.swid == req.selector);
-					if (!reqItem) {
-						failed = true;
-						reason = req.label;
-					}
-					break;
-				case 'other':
-					// The only "defined" other requirements are Arcane Background (Any) and "Not [anything]", so
-					// look for those patterns. Any other requirement is just a text string.
-					reason = req.label;
-					if (reason.match(/Arcane Background \(Any\)/i)) {
-						if (this.actor.items.find(
-								it => it.system.isArcaneBackground
-							))
+				// If Edge was granted by something it's free, and don't check
+				// the requirement.
+				if (!grants.includes(edge.system.swid))
+					switch (req.type) {
+					case 'rank':
+						// If this setting rule in effect any edges can be taken.
+						if (bornAhero)
 							break;
+						if (rank < req.value) {
+							failed = true;
+							reason = ranks[req.value];
+						}
+						break;
+					case 'attribute':
+						if (this.actor.system.attributes[req.selector].die.sides < req.value) {
+							failed = true;
+							reason = `${this.initCap(req.selector)} d${req.value}+`;
+						}
+						break;
+					case 'skill':
+						let skill = this.actor.items.find(it => it.type == 'skill' && it.system.swid == req.selector);
+						if (!skill || skill.system.die.sides < req.value) {
+							failed = true;
+							reason = `${req.label} d${req.value}+`;
+						}
+						break;
+					case 'wildCard':
+						if ((this.actor.type == 'character') != req.value && this.actor.system.wildCard != req.value) {
+							failed = true;
+							reason = (req.value ? '' : "not ") + 'Wild Card';
+						}
+						break;
+					case 'edge':
+					case 'ancestry':
+					case 'power':
+					case 'hindrance':
+						let reqItem = this.actor.items.find(it => it.type == req.type && it.system.swid == req.selector);
+						if (!reqItem) {
+							failed = true;
+							reason = req.label;
+						}
+						break;
+					case 'other':
+						// The only "defined" other requirements are Arcane Background (Any) and "Not [anything]", so
+						// look for those patterns. Any other requirement is just a text string.
+						reason = req.label;
+						if (reason.match(/Arcane Background \(Any\)/i)) {
+							if (this.actor.items.find(
+									it => it.system.isArcaneBackground
+								))
+								break;
+						}
+
+						let search = reason.match(/(.+) *\(Any\)/i);
+						if (search) {
+							const str = search[1].trim();
+							let re = new RegExp(str, "i");
+							failed = this.actor.items.find(
+								it => it.name.match(re)
+							) == null;
+						} else {
+							// Otherwise look for a item with that name or NOT with that name
+							let not = false;
+							if (reason.match(/not +/i)) {
+								reason = reason.replace(/not +/i, '');
+								if (this.actor.items.find(it => it.name == reason))
+									failed = true;
+							} else {
+								// Check for an item with this name, but if it's any other kind of requirement it will
+								// display an error because there's no way to determine if it's
+								// satisfied.
+								if (this.actor.items.find(it => it.name == reason) == null)
+									failed = true;
+							}
+						}
+						break;
 					}
 
-					let search = reason.match(/(.+) *\(Any\)/i);
-					if (search) {
-						const str = search[1].trim();
-						let re = new RegExp(str, "i");
-						failed = this.actor.items.find(
-							it => it.name.match(re)
-						) == null;
-					} else {
-						// Otherwise look for a item with that name or NOT with that name
-						let not = false;
-						if (reason.match(/not +/i)) {
-							reason = reason.replace(/not +/i, '');
-							if (this.actor.items.find(it => it.name == reason))
-								failed = true;
-						} else {
-							// Check for an item with this name, but if it's any other kind of requirement it will
-							// display an error because there's no way to determine if it's
-							// satisfied.
-							if (this.actor.items.find(it => it.name == reason) == null)
-								failed = true;
-						}
-					}
-					break;
-				}
 				if (req.combinator == 'and') {
 					if (failed) {
 						fulfilled = false;
